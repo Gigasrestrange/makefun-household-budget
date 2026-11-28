@@ -1,8 +1,12 @@
 // The sample household Larder opens with: the Marlowe family of four (Dana, Chris, Ivy 9 and Theo 5).
-// Twelve months of transactions are generated up to today from fixed bills, pay days and a seeded
-// random walk for the weekly shopping, so the same day always gives the same figures and every page
-// adds up from the same list of transactions.
-import { addMonths, dayOfMonth, daysInMonth, toISODate } from './money.js';
+// Its books cover twelve months ending in one fixed reference month and stop on a fixed day, so the
+// figures are the same for every visitor on every date; they come from fixed bills, pay days and a
+// seeded random walk for the weekly shopping, and every page adds up from the same transactions.
+import { addMonths, dayOfMonth, daysInMonth } from './money.js';
+
+/** The last month of the sample books, and the last day anything was entered in them. */
+export const SAMPLE_REFERENCE_MONTH = '2026-11';
+const SAMPLE_LAST_ENTRY = SAMPLE_REFERENCE_MONTH + '-27';
 
 export const SAMPLE_CATEGORIES = [
   { id: 'salary', name: 'Pay', kind: 'income', color: '#2f7d5b', icon: 'wallet' },
@@ -84,17 +88,15 @@ function seededRandom(seed) {
   };
 }
 
-/** Build the whole sample state as of `now`. */
-export function buildSampleHousehold(now = new Date()) {
-  const today = toISODate(now);
-  const thisMonth = today.slice(0, 7);
+/** Build the whole sample state. It never reads the clock: the same books come out on any day. */
+export function buildSampleHousehold() {
   const transactions = [];
   const add = (date, payee, cat, amount, extra) => {
-    if (date <= today) transactions.push({ date, payee, cat, amount, ...extra });
+    if (date <= SAMPLE_LAST_ENTRY) transactions.push({ date, payee, cat, amount, ...extra });
   };
 
   for (let back = 11; back >= 0; back--) {
-    const month = addMonths(thisMonth, -back);
+    const month = addMonths(SAMPLE_REFERENCE_MONTH, -back);
     const calendarMonth = +month.slice(5, 7);
     const random = seededRandom(+month.slice(0, 4) * 12 + calendarMonth);
     const on = (day) => dayOfMonth(month, day);

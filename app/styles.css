@@ -90,6 +90,14 @@ h3 { font: 650 14px/1.3 var(--sans); }
 .spark { position: absolute; right: 14px; top: 14px; width: 72px; height: 30px; opacity: .9; }
 .pointers { display: flex; flex-wrap: wrap; gap: 4px 20px; background: var(--soft); border-radius: 12px; padding: 8px 14px; font-size: 13.5px; }
 .pointers li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
+/* The dashboard's month in words: one lead sentence, then pointers. */
+.summary { background: var(--soft); border-left: 4px solid var(--gold); border-radius: 12px; padding: 9px 16px; }
+.summary .lead { font: 500 17px/1.35 var(--serif); }
+.summary .pointers { background: none; padding: 3px 0 0; font-size: 13px; color: var(--muted); }
+.summary .pointers b { color: var(--ink); }
+.empty-state { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--muted); padding: 18px 8px; font-size: 14px; }
+.empty-state .icon { width: 44px; height: 44px; padding: 9px; border-radius: 50%; background: var(--soft); }
+.empty-state b { color: var(--ink); }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .stack.tight { gap: 7px; }
 .stack.tight .row { line-height: 1.25; }
@@ -102,7 +110,9 @@ h3 { font: 650 14px/1.3 var(--sans); }
 .badge .icon { vertical-align: 0; }
 .bar { height: 9px; border-radius: 99px; background: var(--soft); overflow: hidden; margin-top: 5px; }
 .bar span { display: block; height: 100%; border-radius: 99px; background: var(--good); }
-.bar.over span { background: var(--bad) !important; }
+/* Over the limit: the bar is full, a notch marks where the limit sits and the overspend past it is red. */
+.bar.over { background: var(--bad); }
+.bar.over span { border-radius: 99px 0 0 99px; border-right: 3px solid var(--card); }
 .date-chip { display: inline-block; width: 42px; text-align: center; background: var(--soft); border-radius: 9px; font-size: 10px; line-height: 1.1; padding: 4px 0; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); flex: none; }
 .date-chip b { display: block; font: 700 15px/1 var(--serif); color: var(--ink); }
 .date-chip.late { background: var(--bad); color: #fff; }
@@ -128,6 +138,10 @@ h3 { font: 650 14px/1.3 var(--sans); }
 .chart text { font-size: 11.5px; fill: var(--muted); }
 .chart .grid { stroke: var(--line); stroke-dasharray: 3 4; display: block; }
 .chart .axis { stroke: var(--muted); }
+/* Annotations: latest-value labels (with a halo so they read over bars and lines) and the reference line. */
+.chart .note { font-size: 11px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.legend b { color: var(--ink); }
+.chart .ref { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .6; }
 .pt { cursor: pointer; outline: none; }
 .pt:hover, .pt:focus { filter: brightness(1.12); stroke: var(--ink); stroke-width: 2; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
@@ -181,13 +195,15 @@ dialog h2 { font-size: 21px; margin-bottom: 14px; }
 .form-error { color: var(--bad); font-weight: 600; margin-bottom: 10px; }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: var(--card); padding: 10px 16px; border-radius: 12px; display: flex; gap: 10px; align-items: center; z-index: 70; box-shadow: 0 8px 30px #0004; max-width: calc(100vw - 24px); }
 #toast .link { color: var(--gold); }
+#toast .icon { color: var(--gold); }
 
 /* Budget planner rows */
 .split-bar { display: flex; height: 16px; border-radius: 99px; overflow: hidden; background: var(--line); gap: 2px; }
 .pointers.plain { background: none; padding: 8px 0 0; }
 .pointers.plain li::before { content: none; }
 .pointers i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; }
-.plan-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 2fr) 64px 118px 96px 40px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.plan-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 2fr) 64px 118px 96px 40px; gap: 12px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.plan-row input { min-height: 36px; padding: 5px 10px; }
 .plan-row:last-child { border-bottom: 0; }
 .plan-head { font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); font-weight: 650; }
 .over-text { color: var(--bad); font-weight: 650; }
@@ -255,13 +271,16 @@ dialog h2 { font-size: 21px; margin-bottom: 14px; }
   .plan-row > .wide { grid-column: 1 / -1; order: 5; }
   .card > header { flex-wrap: wrap; }
   .cal { gap: 3px; }
-  .cal-day { min-height: 50px; padding: 3px; }
+  .cal-day { min-height: 44px; padding: 2px 3px; border-radius: 8px; }
+  .cal-day > b small { display: none; }
   .slider-row { grid-template-columns: minmax(0, 1fr) 70px; }
   .slider-row label { grid-column: 1 / -1; }
-  .cal-bill { font-size: 0; height: 7px; padding: 0; border-left-width: 0; background: var(--muted); }
+  /* On a phone each due date shows the amount on a chip in its status colour. */
+  .cal-bill { font-size: 9.5px; font-weight: 700; text-align: center; padding: 1px 0; text-overflow: clip; border-left-width: 0; background: var(--muted); color: #fff; letter-spacing: -.2px; }
   .cal-bill.paid { background: var(--good); }
   .cal-bill.overdue { background: var(--bad); }
   .cal-bill.today { background: var(--accent); }
+  .kpi .note { font-size: 12px; line-height: 1.3; }
   #toast { bottom: 76px; }
   input, select, .btn { min-height: 44px; }
   .btn.small { min-height: 38px; }

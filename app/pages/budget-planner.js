@@ -2,7 +2,7 @@
 // (income − budgets − planned savings) and tools to add categories or set limits from past spending.
 import { changeState, getState, removeRecord, updateRecord, view } from '../core/store.js';
 import { categorySpending, monthSummary, plannedSavings, sharesOf, totalBudget, typicalMonth } from '../core/budget-math.js';
-import { currentMonth, daysInMonth, formatMoney, formatPercent, formatWholeMoney, monthName, parseMoney, todayISO } from '../core/money.js';
+import { formatMoney, formatPercent, formatWholeMoney, monthName, monthStatus, parseMoney } from '../core/money.js';
 import { ICON_NAMES, categoryBadge, escapeHtml, icon, openFormDialog, progressBar, showToast } from '../core/ui.js';
 
 // The 50/30/20 guide: half of income on needs, 30% on wants, 20% to savings and debt.
@@ -48,7 +48,7 @@ function editCategory(category) {
 }
 
 function deleteCategory(category) {
-  if (getState().transactions.some((t) => t.cat === category.id)) return showToast(`${category.name} still has transactions — move or delete them first.`);
+  if (getState().transactions.some((t) => t.cat === category.id)) return showToast(`${category.name} still has transactions — move or delete them first.`, null, 'dot');
   showToast(`${category.name} removed.`, removeRecord('categories', category.id));
 }
 
@@ -69,7 +69,7 @@ export function renderBudgetPlanner(el) {
   const remaining = budget - summary.spending;
   const savings = plannedSavings(state);
   const unassigned = summary.income - budget - savings;
-  const daysLeft = month === currentMonth() ? daysInMonth(month) - +todayISO().slice(8, 10) : 0;
+  const { daysLeft } = monthStatus(month);
   const overCount = rows.filter((r) => r.limit > 0 && r.spent > r.limit).length;
 
   const figure = (label, value, note, tone = '') => `<article class="kpi ${tone}"><h2>${label}</h2><p class="figure">${value}</p><p class="note">${note}</p></article>`;
@@ -113,7 +113,7 @@ export function renderBudgetPlanner(el) {
     const id = event.target.dataset.limit;
     if (!id) return;
     const limit = parseMoney(event.target.value);
-    if (isNaN(limit) || limit < 0) return showToast('Enter a limit of 0 or more.');
+    if (isNaN(limit) || limit < 0) return showToast('Enter a limit of 0 or more.', null, 'dot');
     updateRecord('categories', id, { limit });
   };
   el.onclick = (event) => {

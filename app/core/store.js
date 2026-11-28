@@ -1,6 +1,7 @@
 // The household's data: one object kept in localStorage, seeded with the sample household on a first
 // visit (the sample generator is only fetched then). Every storage access is guarded, so Larder still works (in memory) where storage is blocked.
 import { currentMonth } from './money.js';
+import { latestMonth } from './budget-math.js';
 
 const STORAGE_KEY = 'larder.household.v1';
 const listeners = new Set();
@@ -37,6 +38,8 @@ export async function openHousehold() {
     state = await sampleHousehold();
     saveState();
   }
+  // Open on the latest month that has entries, so a visit on a later date never starts on a blank month.
+  view.month = latestMonth(state);
   return state;
 }
 
@@ -59,6 +62,7 @@ export async function resetToSampleHousehold() {
     /* storage unavailable: the in-memory copy is replaced below */
   }
   state = await sampleHousehold();
+  view.month = latestMonth(state);
   changeState((s) => (s.theme = theme));
 }
 

@@ -5,7 +5,7 @@ import { escapeHtml } from './ui.js';
 const mark = (tip, first) => `class="pt" tabindex="${first ? 0 : -1}" role="img" aria-label="${escapeHtml(tip)}" data-tip="${escapeHtml(tip)}"`;
 
 const legendHtml = (items) =>
-  `<figcaption class="legend">${items.map((s) => `<span><i style="background:${s.color}${s.dashed ? ';opacity:.55' : ''}"></i>${escapeHtml(s.name)}</span>`).join('')}</figcaption>`;
+  `<figcaption class="legend">${items.map((s) => `<span><i style="background:${s.color}${s.dashed ? ';opacity:.55' : ''}"></i>${escapeHtml(s.name)}${s.latest ? `<b>${escapeHtml(s.latest)}</b>` : ''}</span>`).join('')}</figcaption>`;
 
 /** Donut of parts [{ name, value, color, tip }] with a figure in the middle. */
 export function donutChart(parts, { title, centerValue, centerLabel }) {
@@ -44,18 +44,22 @@ function niceScale(min, max) {
 
 /**
  * Bars and lines on one pair of axes.
- * labels: x labels; series: [{ name, color, values, type: 'bar' | 'line', dashed }];
+ * labels: x labels; series: [{ name, color, values, type: 'bar' | 'line', dashed, endLabel, latest }]
+ * (endLabel is written at a line's last point, latest is the newest value shown beside the legend name);
+ * reference: { value, label, text } draws a named dashed line across the plot (a budget, a target);
  * formatValue for tooltips, formatAxis for the y axis, tipLabels for fuller x names in tooltips.
  */
-export function axisChart({ title, labels, series, formatValue, formatAxis = formatValue, tipLabels = labels, height = 230, yLabel = '', everyLabel = false, wide = false }) {
+export function axisChart({ title, labels, series, formatValue, formatAxis = formatValue, tipLabels = labels, height = 230, yLabel = '', everyLabel = false, wide = false, reference = null }) {
   // Drawn at the size it is shown, so text stays readable: narrow on a phone, wide in a full-width card.
   const phone = matchMedia('(max-width: 860px)').matches;
   const W = phone ? 350 : wide ? 980 : 500;
   if (phone) height = Math.min(height, 210);
-  const box = { left: 46, right: 8, top: yLabel ? 26 : 12, bottom: 26 };
+  // A reference line is named in the right margin, so the plot gives up some room for it.
+  const box = { left: 46, right: reference ? 58 : 8, top: yLabel ? 26 : 12, bottom: 26 };
   const plotW = W - box.left - box.right;
   const plotH = height - box.top - box.bottom;
   const all = series.flatMap((s) => s.values).filter((v) => v != null);
+  if (reference) all.push(reference.value);
   const [low, high, step] = niceScale(Math.min(0, ...all), Math.max(0, ...all));
   const y = (v) => box.top + plotH - ((v - low) / (high - low)) * plotH;
   const slot = plotW / labels.length;
@@ -93,7 +97,28 @@ export function axisChart({ title, labels, series, formatValue, formatAxis = for
     });
   }
   return `<figure class="chart"><svg viewBox="0 0 ${W} ${height}" role="group" aria-label="${escapeHtml(title)}. Use the arrow keys to move between values.">
-    ${yLabel ? `<text x="4" y="11" class="unit">${escapeHtml(yLabel)}</text>` : ''}${grid}${xLabels}${marks}</svg>${legendHtml(series)}</figure>`;
+    ${yLabel ? `<text x="4" y="11" class="unit">${escapeHtml(yLabel)}</text>` : ''}${grid}${xLabels}${marks}${annotations()}</svg>${legendHtml(series)}</figure>`;
+
+  /** The dashed reference line with its name, and the label on each series' latest value (`endLabel`). */
+  function annotations() {
+    let notes = '';
+    if (reference) {
+      const ry = y(reference.value).toFixed(1);
+      notes += `<line x1="${box.left}" x2="${W - box.right + 4}" y1="${ry}" y2="${ry}" class="ref"/><text x="${W - box.right + 7}" y="${ry - 2}" class="note">${escapeHtml(reference.label)}<tspan x="${W - box.right + 7}" dy="12">${escapeHtml(reference.text)}</tspan></text>`;
+    }
+    // A line's end label keeps clear of the line itself: up and to the left of the last point when the
+    // line rises, up and to the right when it falls, or lifted above the tail when there is no room right.
+    for (const s of series) {
+      if (!s.endLabel || s.type !== 'line') continue;
+      const i = s.values.findLastIndex((v) => v != null);
+      const falling = i > 0 && s.values[i - 1] > s.values[i];
+      const fitsRight = x(i) + 9 + s.endLabel.length * 6.3 < W;
+      // `labelBelow` puts the label under the point, for the lower of two lines that end close together.
+      const [dx, dy, anchor] = s.labelBelow ? [0, 22, 'end'] : !falling ? [-9, -9, 'end'] : fitsRight ? [9, -9, 'start'] : [0, -32, 'end'];
+      notes += `<text x="${(x(i) + dx).toFixed(1)}" y="${(y(s.values[i]) + dy).toFixed(1)}" text-anchor="${anchor}" class="note">${escapeHtml(s.endLabel)}</text>`;
+    }
+    return notes;
+  }
 }
 
 /** One tooltip for every chart mark on the page, plus arrow-key movement between marks. */

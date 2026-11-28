@@ -65,7 +65,7 @@ async function showRoute(routeChanged) {
 
 /** The sidebar's running total: how much of this month's budget is used. */
 function drawBudgetGauge() {
-  const month = currentMonth();
+  const month = view.month;
   const spent = monthSummary(getState(), month).spending;
   const budget = totalBudget(getState());
   const used = budget ? spent / budget : 0;

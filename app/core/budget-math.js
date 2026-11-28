@@ -60,14 +60,20 @@ export function categorySpending(state, month) {
 export const totalBudget = (state) => expenseCategories(state).reduce((sum, c) => sum + (c.limit || 0), 0);
 export const plannedSavings = (state) => state.goals.reduce((sum, g) => sum + g.monthly, 0);
 
-/** A typical month: the average of the three most recent complete months, to the whole dollar. */
+/** The latest month that has entries (never a future one); this month when there are none. */
+export function latestMonth(state) {
+  const now = currentMonth();
+  return state.transactions.reduce((latest, t) => (t.date.slice(0, 7) > latest && t.date.slice(0, 7) <= now ? t.date.slice(0, 7) : latest), '') || now;
+}
+
+/** A typical month: the average of the three months before the latest one with entries, to the whole dollar. */
 export function typicalMonth(state) {
-  const months = monthlyTrend(state, addMonths(currentMonth(), -1), 3);
+  const months = monthlyTrend(state, addMonths(latestMonth(state), -1), 3);
   const average = (pick) => Math.round(months.reduce((sum, m) => sum + pick(m), 0) / months.length / 100) * 100;
   const byCategory = {};
   for (const c of expenseCategories(state)) byCategory[c.id] = average((m) => m.byCategory[c.id] || 0);
   const spending = Object.values(byCategory).reduce((a, b) => a + b, 0);
-  return { income: average((m) => m.income), saved: average((m) => m.saved), spending, byCategory };
+  return { income: average((m) => m.income), saved: average((m) => m.saved), spending, byCategory, from: months[0].month, to: months[2].month };
 }
 
 /** Saved so far (opening balance plus every transfer), progress and the month the goal is reached. */
@@ -91,13 +97,15 @@ export function billsInMonth(state, month) {
     .map((bill) => {
       const due = dayOfMonth(month, bill.day);
       const payment = state.transactions.find((t) => t.billId === bill.id && t.date.startsWith(month));
-      const status = payment ? 'paid' : due < today ? 'overdue' : due === today ? 'today' : 'due';
+      // Past its date with no payment entered: a bill paid by hand is overdue; an autopay bill has most
+      // likely gone out and only needs recording, so it is not called overdue.
+      const status = payment ? 'paid' : due < today ? (bill.auto ? 'unrecorded' : 'overdue') : due === today ? 'today' : 'due';
       return { bill, due, payment, status };
     })
     .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
 }
 
-/** The next unpaid bills from today onward, across this month and next. */
+/** Bills that need attention: overdue ones first, then the unpaid ones from today onward, this month and next. */
 export function upcomingBills(state, count) {
   const month = currentMonth();
   const today = todayISO();

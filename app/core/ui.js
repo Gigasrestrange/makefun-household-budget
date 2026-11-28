@@ -51,15 +51,20 @@ export const categoryBadge = (category) => `<span class="badge" style="--c:${esc
 /** A labelled progress bar; turns amber near the limit and red past it. */
 export function progressBar(ratio, label, color) {
   const percent = Math.round(ratio * 100);
-  const tone = ratio > 1 ? ' over' : ratio >= 0.9 ? ' near' : '';
-  return `<div class="bar${tone}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-label="${escapeHtml(label)}: ${percent}%"><span style="width:${Math.min(100, percent)}%${color ? `;background:${escapeHtml(color)}` : ''}"></span></div>`;
+  // Past the limit the bar is full: the coloured part runs up to a marker at the limit, the rest is red.
+  const fill = ratio > 1 ? 100 / ratio : Math.min(100, percent);
+  return `<div class="bar${ratio > 1 ? ' over' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-label="${escapeHtml(label)}: ${percent}%${ratio > 1 ? ', over the limit' : ''}"><span style="width:${fill.toFixed(1)}%${color ? `;background:${escapeHtml(color)}` : ''}"></span></div>`;
 }
+
+/** An empty state that says what is missing and offers the next step. */
+export const emptyState = (iconName, title, hint = '', action = '') =>
+  `<div class="empty-state">${icon(iconName, 26)}<p><b>${title}</b>${hint ? `<br>${hint}` : ''}</p>${action}</div>`;
 
 let toastTimer;
 /** A short message at the bottom of the screen, with an Undo button when `undo` is given. */
-export function showToast(message, undo) {
+export function showToast(message, undo, mark = 'check') {
   const toast = document.getElementById('toast');
-  toast.innerHTML = `<span>${escapeHtml(message)}</span>${undo ? '<button type="button" class="link">Undo</button>' : ''}`;
+  toast.innerHTML = `${icon(mark, 16)}<span>${escapeHtml(message)}</span>${undo ? '<button type="button" class="link">Undo</button>' : ''}`;
   toast.hidden = false;
   if (undo)
     toast.querySelector('button').onclick = () => {
@@ -126,6 +131,19 @@ export function openFormDialog({ title, fields, values = {}, submitLabel = 'Save
       error.hidden = false;
     } else dialog.close();
   };
+  dialog.showModal();
+}
+
+/** Ask before something that replaces a lot of data: says what will happen and names the button for it. */
+export function confirmAction({ title, text, confirmLabel, onConfirm }) {
+  const dialog = document.getElementById('form-dialog');
+  dialog.innerHTML = `<form method="dialog"><h2 id="form-title">${escapeHtml(title)}</h2><p style="margin-bottom:16px">${escapeHtml(text)}</p>
+    <div class="actions"><button type="submit" class="btn ghost" value="cancel">Keep my data</button><button type="submit" class="btn primary" value="confirm">${escapeHtml(confirmLabel)}</button></div></form>`;
+  dialog.onclose = () => {
+    dialog.onclose = null;
+    if (dialog.returnValue === 'confirm') onConfirm();
+  };
+  dialog.returnValue = '';
   dialog.showModal();
 }
 

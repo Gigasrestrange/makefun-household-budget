@@ -2,7 +2,7 @@
 import { addRecord, getState, removeRecord, updateRecord } from '../core/store.js';
 import { categoryOf, signedAmount } from '../core/budget-math.js';
 import { formatDate, formatMoney, formatSignedMoney, shortMonthYear, todayISO } from '../core/money.js';
-import { categoryBadge, escapeHtml, icon, openFormDialog, showToast } from '../core/ui.js';
+import { categoryBadge, emptyState, escapeHtml, icon, openFormDialog, showToast } from '../core/ui.js';
 
 const PAGE_SIZE = 25;
 const filters = { search: '', category: '', month: '', sort: 'date', descending: true, shown: PAGE_SIZE };
@@ -84,7 +84,7 @@ function drawList(el) {
   el.querySelector('#transaction-list').innerHTML = list.length
     ? `<div class="table-wrap"><table class="table"><caption class="skip">Transactions matching the filters</caption><thead><tr>${head}<th><span class="skip">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>
        ${list.length > filters.shown ? `<p class="actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn" id="show-more">Show ${Math.min(PAGE_SIZE, list.length - filters.shown)} more of ${list.length - filters.shown}</button></p>` : ''}`
-    : '<p class="empty">No transactions match. Clear the filters or add one.</p>';
+    : emptyState('transactions', 'No transactions match these filters.', 'Clear the search and filters, or add the one you were looking for.', '<button type="button" class="btn small" id="empty-clear">Clear filters</button>');
 }
 
 export function renderTransactions(el, query) {
@@ -138,7 +138,8 @@ export function renderTransactions(el, query) {
     else if (button.dataset.delete) {
       const t = state.transactions.find((x) => x.id === button.dataset.delete);
       showToast(`Deleted ${t.payee}, ${formatMoney(t.amount)}.`, removeRecord('transactions', t.id));
-    } else if (button.id === 'show-more') {
+    } else if (button.id === 'empty-clear') el.querySelector('#tx-clear').click();
+    else if (button.id === 'show-more') {
       filters.shown += PAGE_SIZE;
       drawList(el);
     }

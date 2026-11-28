@@ -2,9 +2,9 @@
 // went, the six-month trend, budget check, bills due next, savings goals and the latest transactions.
 import { getState, view } from '../core/store.js';
 import { categoryOf, categorySpending, daysBetween, goalProgress, monthSummary, monthlyTrend, plannedSavings, totalBudget, upcomingBills } from '../core/budget-math.js';
-import { addMonths, currentMonth, daysInMonth, formatAxisMoney, formatDate, formatMoney, formatPercent, formatSignedMoney, formatWholeMoney, monthName, shortMonth, shortMonthYear, todayISO } from '../core/money.js';
+import { addMonths, formatAxisMoney, formatDate, formatMoney, formatPercent, formatSignedMoney, formatWholeMoney, monthName, monthStatus, shortMonth, shortMonthYear, todayISO } from '../core/money.js';
 import { axisChart, donutChart } from '../core/charts.js';
-import { categoryBadge, escapeHtml, icon, progressBar } from '../core/ui.js';
+import { categoryBadge, emptyState, escapeHtml, icon, progressBar } from '../core/ui.js';
 
 /** A tiny line of the last six months under a headline figure. */
 function sparkline(values, color) {
@@ -18,25 +18,32 @@ function headlineFigure({ label, value, note, tone = '', spark }) {
   return `<article class="kpi ${tone}"><h2>${label}</h2><p class="figure">${value}</p><p class="note">${note}</p>${spark}</article>`;
 }
 
-/** Plain-language pointers for the month: pace, categories over their limit, the next bill. */
-function monthPointers(state, month, summary, rows) {
+/**
+ * The month in plain words: one sentence on where the money stands, then pointers on pace, categories
+ * over their limit and the next bill. "So far" and "days to go" are only said of the month we are in.
+ */
+function monthInWords(state, month, summary, rows) {
   const pointers = [];
-  const budget = totalBudget(state);
-  if (month === currentMonth()) {
-    const daysLeft = daysInMonth(month) - +todayISO().slice(8, 10);
-    const room = budget - summary.spending;
-    pointers.push(
-      room >= 0
-        ? `<b>${formatWholeMoney(room)}</b> of the budget left, ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go${daysLeft ? ` — about <b>${formatWholeMoney(room / daysLeft)}</b> a day` : ''}.`
-        : `Spending is <b>${formatWholeMoney(-room)}</b> over the monthly budget.`,
-    );
-  } else pointers.push(`${monthName(month)} closed with <b>${formatWholeMoney(summary.income - summary.spending)}</b> kept from <b>${formatWholeMoney(summary.income)}</b> of income.`);
+  const room = totalBudget(state) - summary.spending;
+  const { phase, daysLeft } = monthStatus(month);
+  const money = (cents) => `<b>${formatWholeMoney(cents)}</b>`;
+  const figures = `${money(summary.spending)} spent of ${money(summary.income)} income, ${money(summary.saved)} moved to savings`;
+  const leftOver = summary.left < 0 ? `${money(-summary.left)} short` : `${money(summary.left)} left to spend`;
+  const lead =
+    phase === 'future'
+      ? `${monthName(month)} has not started yet: ${money(totalBudget(state))} is budgeted and ${money(plannedSavings(state))} is planned for savings.`
+      : phase === 'past'
+        ? `${monthName(month)} closed with ${figures} and ${leftOver}.`
+        : `${monthName(month)} so far: ${figures} — ${leftOver} ${daysLeft ? `with ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go` : 'on the last day of the month'}.`;
+  if (phase === 'current' && room >= 0 && daysLeft) pointers.push(`${money(room)} of the budget is left — about ${money(room / daysLeft)} a day.`);
+  if (phase !== 'future' && room < 0) pointers.push(`Spending is ${money(-room)} over the monthly budget.`);
   const over = rows.filter((r) => r.limit > 0 && r.spent > r.limit);
   if (over.length) pointers.push(over.map((r) => `<a href="#/transactions?cat=${r.category.id}&month=${month}">${escapeHtml(r.category.name)}</a> is <b>${formatWholeMoney(r.spent - r.limit)}</b> over its limit`).join('; ') + '.');
-  else pointers.push('Every category is inside its limit.');
+  else if (summary.spending) pointers.push('Every category is inside its limit.');
   const [next] = upcomingBills(state, 1);
-  if (next) pointers.push(`Next bill: <a href="#/bills">${escapeHtml(next.bill.name)}</a>, <b>${formatMoney(next.bill.amount)}</b> on ${formatDate(next.due)}.`);
-  return `<ul class="pointers">${pointers.map((p) => `<li>${p}</li>`).join('')}</ul>`;
+  // upcomingBills lists overdue bills first, so say "overdue" rather than "next" when that is what it is.
+  if (next) pointers.push(`${next.status === 'overdue' ? 'Overdue' : 'Next bill'}: <a href="#/bills">${escapeHtml(next.bill.name)}</a>, <b>${formatMoney(next.bill.amount)}</b> ${next.status === 'overdue' ? 'was due' : 'on'} ${formatDate(next.due)}.`);
+  return `<section class="summary" aria-label="${monthName(month)} in words"><p class="lead">${lead}</p><ul class="pointers">${pointers.map((p) => `<li>${p}</li>`).join('')}</ul></section>`;
 }
 
 export function renderDashboard(el) {
@@ -71,10 +78,11 @@ export function renderDashboard(el) {
     labels: trend.map((m) => shortMonth(m.month)),
     tipLabels: trend.map((m) => shortMonthYear(m.month)),
     series: [
-      { name: 'Income', color: 'var(--good)', values: trend.map((m) => m.income) },
-      { name: 'Spending', color: 'var(--accent)', values: trend.map((m) => m.spending) },
-      { name: 'Kept (income − spending)', color: 'var(--ink)', type: 'line', values: trend.map((m) => m.income - m.spending) },
+      { name: 'Income', color: 'var(--good)', values: trend.map((m) => m.income), latest: formatWholeMoney(summary.income) },
+      { name: 'Spending', color: 'var(--accent)', values: trend.map((m) => m.spending), latest: formatWholeMoney(summary.spending) },
+      { name: 'Kept', color: 'var(--ink)', type: 'line', values: trend.map((m) => m.income - m.spending), latest: formatWholeMoney(kept) },
     ],
+    reference: budget ? { value: budget, label: 'Budget', text: formatAxisMoney(budget) } : null,
     formatValue: formatWholeMoney,
     formatAxis: formatAxisMoney,
     yLabel: 'US dollars',
@@ -119,20 +127,20 @@ export function renderDashboard(el) {
 
   el.innerHTML = `
     <section class="kpis" aria-label="${monthName(month)} in figures">${figures.map(headlineFigure).join('')}</section>
-    ${monthPointers(state, month, summary, rows)}
+    ${monthInWords(state, month, summary, rows)}
     <div class="grid split">
       <section class="card"><header><h2>Where the money went</h2><a href="#/transactions?month=${month}">All spending</a></header>
-        ${summary.spending ? `<div class="donut-wrap">${donut}<ul class="donut-legend">${legend}</ul></div>` : `<p class="empty">No spending recorded in ${monthName(month)} yet. <a href="#/transactions?new=1">Add a transaction</a>.</p>`}
+        ${summary.spending ? `<div class="donut-wrap">${donut}<ul class="donut-legend">${legend}</ul></div>` : emptyState('basket', `No spending recorded in ${monthName(month)} yet.`, 'Add the first transaction and the chart fills in.', '<a class="btn small" href="#/transactions?new=1">Add a transaction</a>')}
       </section>
       <section class="card"><header><h2>Six-month trend</h2><a href="#/reports">Full report</a></header>${trendChart}</section>
     </div>
     <div class="grid thirds">
       <section class="card"><header><h2>Closest to the limit</h2><a href="#/budget">Budget planner</a></header><ul class="stack">${budgetRows}</ul></section>
-      <section class="card"><header><h2>Bills due next</h2><a href="#/bills">Bills calendar</a></header><ul class="stack tight">${bills || '<li class="empty">No unpaid bills ahead.</li>'}</ul></section>
-      <section class="card"><header><h2>Savings goals</h2><a href="#/goals">All goals</a></header><ul class="stack">${goals || '<li class="empty">No goals yet.</li>'}</ul>
+      <section class="card"><header><h2>Bills due next</h2><a href="#/bills">Bills calendar</a></header><ul class="stack tight">${bills || `<li>${emptyState('check', 'Nothing left to pay.', 'Every bill for this month and next is settled.')}</li>`}</ul></section>
+      <section class="card"><header><h2>Savings goals</h2><a href="#/goals">All goals</a></header><ul class="stack">${goals || `<li>${emptyState('goals', 'No savings goals yet.', '', '<a class="btn small" href="#/goals">Start a goal</a>')}</li>`}</ul>
         <p class="foot">${formatWholeMoney(totalSaved)} saved · ${formatWholeMoney(plannedSavings(state))} a month planned</p></section>
     </div>
     <section class="card"><header><h2>Latest transactions</h2><a href="#/transactions?new=1" class="btn small primary">${icon('plus', 16)} Add transaction</a></header>
-      ${latest ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Payee</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody>${latest}</tbody></table></div>` : `<p class="empty">Nothing recorded in ${monthName(month)} yet.</p>`}
+      ${latest ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Payee</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody>${latest}</tbody></table></div>` : emptyState('transactions', `Nothing recorded in ${monthName(month)} yet.`, 'Income, spending and transfers to savings show up here as you add them.')}
     </section>`;
 }

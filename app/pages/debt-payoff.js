@@ -56,9 +56,9 @@ export function renderDebtPayoff(el) {
     labels: months.map((m) => (m.endsWith('-01') ? m.slice(0, 4) : '')),
     tipLabels: months.map(shortMonthYear),
     series: [
-      { name: `Avalanche + ${formatWholeMoney(extra)}/mo`, color: 'var(--good)', type: 'line', values: line(plans.avalanche) },
-      { name: `Snowball + ${formatWholeMoney(extra)}/mo`, color: 'var(--accent)', type: 'line', values: line(plans.snowball), dashed: true },
-      { name: 'Minimum payments only', color: 'var(--muted)', type: 'line', values: line(plans.minimum) },
+      { name: `Avalanche + ${formatWholeMoney(extra)}/mo`, color: 'var(--good)', type: 'line', values: line(plans.avalanche), endLabel: strategy === 'avalanche' ? `Debt-free ${freeMonth(chosen)}` : '' },
+      { name: `Snowball + ${formatWholeMoney(extra)}/mo`, color: 'var(--accent)', type: 'line', values: line(plans.snowball), dashed: true, endLabel: strategy === 'snowball' ? `Debt-free ${freeMonth(chosen)}` : '' },
+      { name: 'Minimum payments only', color: 'var(--muted)', type: 'line', values: line(plans.minimum), endLabel: `Minimums: ${freeMonth(plans.minimum)}` },
     ],
     formatValue: formatWholeMoney,
     formatAxis: formatAxisMoney,

@@ -33,7 +33,16 @@ export const daysInMonth = (month) => {
   const [y, m] = month.split('-').map(Number);
   return new Date(y, m, 0).getDate();
 };
-export const dayOfMonth = (month, day) => `${month}-${pad(Math.min(day, daysInMonth(month)))}`;
+/**
+ * Where a month stands on the day it is looked at: 'past', 'future' or 'current' with the days left
+ * in it. Pages use this so "3 days to go" is only ever said when it is true today.
+ */
+export function monthStatus(month) {
+  const today = todayISO();
+  const phase = month < today.slice(0, 7) ? 'past' : month > today.slice(0, 7) ? 'future' : 'current';
+  return { phase, daysLeft: phase === 'current' ? daysInMonth(month) - +today.slice(8, 10) : 0 };
+}
+export const dayOfMonth =(month, day) => `${month}-${pad(Math.min(day, daysInMonth(month)))}`;
 export const monthName = (month) => `${MONTHS[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
 export const shortMonth = (month) => MONTHS[+month.slice(5, 7) - 1].slice(0, 3);
 export const shortMonthYear = (month) => `${shortMonth(month)} ${month.slice(0, 4)}`;

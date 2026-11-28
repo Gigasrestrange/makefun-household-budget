@@ -59,8 +59,8 @@ function resultsHtml(state, typical, whatIf) {
       labels: year.months.map(shortMonth),
       tipLabels: year.months.map(shortMonthYear),
       series: [
-        { name: "Today's path", color: 'var(--muted)', type: 'line', values: year.baseLine, dashed: true },
-        { name: 'This scenario', color: 'var(--accent)', type: 'line', values: year.scenarioLine },
+        { name: "Today's path", color: 'var(--muted)', type: 'line', values: year.baseLine, dashed: true, endLabel: changed ? formatWholeMoney(year.baseLine[11]) : '', labelBelow: year.yearDelta > 0 },
+        { name: 'This scenario', color: 'var(--accent)', type: 'line', values: year.scenarioLine, endLabel: formatWholeMoney(year.scenarioLine[11]), labelBelow: year.yearDelta < 0 },
       ],
       formatValue: formatWholeMoney,
       formatAxis: formatAxisMoney,
@@ -92,7 +92,7 @@ export function renderWhatIf(el) {
   el.innerHTML = `
     <section class="card"><header><h2>Try a scenario</h2><button type="button" class="btn small" id="what-if-reset">Reset to today</button></header>
       <div class="toolbar">${PRESETS.map((p) => `<button type="button" class="btn small" data-preset="${p.id}">${p.label}</button>`).join('')}</div>
-      <p class="foot">The starting point is your typical month — the average of the last three complete months: ${formatWholeMoney(typical.income)} in, ${formatWholeMoney(typical.spending)} spent, ${formatWholeMoney(plannedSavings(state))} to savings goals.</p></section>
+      <p class="foot">The starting point is your typical month — the average of ${shortMonth(typical.from)} to ${shortMonthYear(typical.to)}, the three months before your latest entries: ${formatWholeMoney(typical.income)} in, ${formatWholeMoney(typical.spending)} spent, ${formatWholeMoney(plannedSavings(state))} to savings goals.</p></section>
     <div class="grid split">
       <section class="card"><header><h2>Change the plan</h2></header>
         <div class="stack">

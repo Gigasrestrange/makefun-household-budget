@@ -1,11 +1,11 @@
 // Reports: spending by category month by month, income against spending, top payees, and the
 // household's data in and out as CSV (export transactions, export the report, import a file).
 import { changeState, getState, newId, resetToSampleHousehold } from '../core/store.js';
-import { categoryOf, expenseCategories, monthlyTrend } from '../core/budget-math.js';
-import { currentMonth, formatAxisMoney, formatMoney, formatPercent, formatWholeMoney, shortMonth, shortMonthYear, todayISO } from '../core/money.js';
+import { categoryOf, expenseCategories, latestMonth, monthlyTrend } from '../core/budget-math.js';
+import { formatAxisMoney, formatDate, formatMoney, formatPercent, formatWholeMoney, shortMonth, shortMonthYear, todayISO } from '../core/money.js';
 import { axisChart } from '../core/charts.js';
 import { readTransactionsCsv, toCsv, transactionsToCsv } from '../core/csv.js';
-import { categoryBadge, downloadTextFile, escapeHtml, icon, showToast } from '../core/ui.js';
+import { categoryBadge, confirmAction, downloadTextFile, escapeHtml, icon, showToast } from '../core/ui.js';
 
 let monthsShown = 6;
 const dollars = (cents) => (cents / 100).toFixed(2);
@@ -33,7 +33,7 @@ function reportCsv(state, months) {
 function importCsv(text) {
   const state = getState();
   const read = readTransactionsCsv(state, text);
-  if (!read.transactions.length) return showToast(read.problems[0] || (read.skipped ? `Nothing new: all ${read.skipped} rows are already in Larder.` : 'No transactions found in that file.'));
+  if (!read.transactions.length) return showToast(read.problems[0] || (read.skipped ? `Nothing new: all ${read.skipped} rows are already in Larder.` : 'No transactions found in that file.'), null, 'dot');
   const added = read.transactions.map((t) => ({ id: newId('t'), ...t }));
   const ids = new Set(added.map((t) => t.id));
   const categoryIds = new Set(read.newCategories.map((c) => c.id));
@@ -56,7 +56,10 @@ function importCsv(text) {
 
 export function renderReports(el) {
   const state = getState();
-  const months = monthlyTrend(state, currentMonth(), monthsShown);
+  // The period ends with the latest month that has entries, whatever today's date is.
+  const lastMonth = latestMonth(state);
+  const lastEntry = state.transactions.find((t) => t.date.startsWith(lastMonth));
+  const months = monthlyTrend(state, lastMonth, monthsShown);
   const rows = reportRows(state, months);
   const totals = { income: sum(months.map((m) => m.income)), spending: sum(months.map((m) => m.spending)), saved: sum(months.map((m) => m.saved)) };
   const kept = totals.income - totals.spending;
@@ -84,7 +87,7 @@ export function renderReports(el) {
     </div>
     <p class="foot">Import reads a header row with <b>date, payee, amount</b> and optionally <b>category, type, note</b>; rows already in Larder are skipped. <button type="button" class="link" id="csv-template">Download a template</button> · <button type="button" class="link" id="print-report">Print this report</button> · <button type="button" class="link" id="reset-sample">Reset to the sample household</button></p></section>
     <section class="kpis" aria-label="The period in figures">
-      ${figure('Income', formatWholeMoney(totals.income), `${shortMonthYear(first)} – ${shortMonthYear(currentMonth())}`)}
+      ${figure('Income', formatWholeMoney(totals.income), `${shortMonthYear(first)} – ${shortMonthYear(lastMonth)}`)}
       ${figure('Spending', formatWholeMoney(totals.spending), `${formatWholeMoney(totals.spending / monthsShown)} a month on average`)}
       ${figure('Kept', formatWholeMoney(kept), `${formatWholeMoney(totals.saved)} of it moved to goals`, 'hero')}
       ${figure('Savings rate', formatPercent(totals.income ? kept / totals.income : 0), 'income not spent, whole period')}
@@ -95,8 +98,8 @@ export function renderReports(el) {
         labels: months.map((m) => shortMonth(m.month)),
         tipLabels: months.map((m) => shortMonthYear(m.month)),
         series: [
-          { name: 'Income', color: 'var(--good)', values: months.map((m) => m.income) },
-          { name: 'Spending', color: 'var(--accent)', values: months.map((m) => m.spending) },
+          { name: 'Income', color: 'var(--good)', values: months.map((m) => m.income), latest: formatWholeMoney(months[monthsShown - 1].income) },
+          { name: 'Spending', color: 'var(--accent)', values: months.map((m) => m.spending), latest: formatWholeMoney(months[monthsShown - 1].spending) },
           { name: 'Kept', color: 'var(--ink)', type: 'line', values: months.map((m) => m.income - m.spending) },
         ],
         formatValue: formatWholeMoney,
@@ -111,7 +114,7 @@ export function renderReports(el) {
       <div class="table-wrap"><table class="table"><thead><tr><th>Category</th>${months.map((m) => `<th class="num">${shortMonth(m.month)}</th>`).join('')}<th class="num">Total</th><th class="num">Average</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><td style="white-space:nowrap">${categoryBadge(r.category)} ${escapeHtml(r.label)}</td>${cells(r.values, true)}</tr>`).join('')}</tbody>
       <tfoot><tr><td>Total spending</td>${cells(months.map((m) => m.spending))}</tr><tr><td>Income</td>${cells(months.map((m) => m.income))}</tr><tr><td>Moved to savings goals</td>${cells(months.map((m) => m.saved))}</tr><tr><td>Left over</td>${cells(months.map((m) => m.left))}</tr></tfoot></table></div>
-      <p class="foot">Left over = income − total spending − savings goals. Darker cells are the bigger months. ${shortMonthYear(currentMonth())} runs to ${todayISO()}.</p></section>`;
+      <p class="foot">Left over = income − total spending − savings goals. Darker cells are the bigger months. ${lastEntry ? `${shortMonthYear(lastMonth)} runs to its latest entry, ${formatDate(lastEntry.date)}.` : ''}</p></section>`;
 
   const stamp = todayISO();
   el.querySelector('#report-range').onchange = (e) => ((monthsShown = +e.target.value), renderReports(el));
@@ -125,11 +128,17 @@ export function renderReports(el) {
   };
   el.querySelector('#csv-template').onclick = () => downloadTextFile('larder-import-template.csv', toCsv([['date', 'payee', 'category', 'type', 'amount', 'note'], [stamp, 'Greenfield Market', 'Groceries', 'expense', '64.20', 'weekly shop'], [stamp, 'Weekend tutoring', 'Other income', 'income', '90.00', '']]));
   el.querySelector('#print-report').onclick = () => print();
-  el.querySelector('#reset-sample').onclick = async () => {
-    const backup = structuredClone(state);
-    await resetToSampleHousehold();
-    showToast('Sample household restored.', () => changeState((s) => Object.assign(s, backup)));
-  };
+  el.querySelector('#reset-sample').onclick = () =>
+    confirmAction({
+      title: 'Reset to the sample household?',
+      text: `This replaces all ${state.transactions.length} transactions, your budgets, bills, goals and debts with the Marlowe family's sample books. You can undo it straight afterwards.`,
+      confirmLabel: 'Reset to sample',
+      async onConfirm() {
+        const backup = structuredClone(state);
+        await resetToSampleHousehold();
+        showToast('Sample household restored.', () => changeState((s) => Object.assign(s, backup)));
+      },
+    });
   el.querySelector('#import-file').onchange = async (event) => {
     const file = event.target.files[0];
     if (file) importCsv(await file.text());

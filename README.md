@@ -20,16 +20,20 @@ network requests. Everything a household enters stays in its own browser (localS
 | What-if | Change pay or any category's cost, add a one-off cost, and see the next twelve months |
 | Reports & CSV | Month-by-month tables, top payees, CSV export and import |
 
-It opens with a sample household — the fictional Marlowe family of four — generated up to today's
-date, so every figure on every page is added up from the same list of transactions.
+It opens with a sample household — the fictional Marlowe family of four — whose books cover twelve
+months ending in one fixed reference month (November 2026), so the figures are the same on any day
+and every page adds up from the same list of transactions. Wording that depends on the date ("2 days
+to go", "tomorrow", "overdue") is worked out from the day the site is viewed.
 
 ## Layout
 
 - `app/` — the site. `index.html`, `styles.css`, `app.js` (routes and shell), `core/` (store, sums,
   charts, formatting, CSV, debt simulation, sample data) and `pages/` (one file per page, loaded
   when first opened).
-- `main.ts` — the hand-in program: copies `app/` and `screenshots/` to the output folder and writes
-  `dossier.json` with `vendor/makefun-frontend.ts` (the kit's file, unchanged).
+- `main.ts` — the hand-in program: checks `screenshots/` against the gate's rules (3 or 4 PNG or JPEG
+  files within the size caps), copies `app/` and `screenshots/` to the output folder, writes
+  `dossier.json` with `vendor/makefun-frontend.ts` (the kit's file, unchanged) and warns if the
+  source no longer fits whole in the dossier text.
 - `serve.ts` — a local preview server: `node serve.ts`, then open http://127.0.0.1:8080/.
 - `screenshots/` — real renders of the site in headless Chromium.
 

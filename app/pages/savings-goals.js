@@ -4,7 +4,7 @@ import { addRecord, getState, removeRecord, updateRecord } from '../core/store.j
 import { goalProgress, plannedSavings } from '../core/budget-math.js';
 import { addMonths, currentMonth, formatAxisMoney, formatDuration, formatMoney, formatPercent, formatWholeMoney, shortMonth, shortMonthYear, todayISO } from '../core/money.js';
 import { axisChart } from '../core/charts.js';
-import { escapeHtml, icon, openFormDialog, progressBar, showToast } from '../core/ui.js';
+import { emptyState, escapeHtml, icon, openFormDialog, progressBar, showToast } from '../core/ui.js';
 
 const GOAL_COLORS = ['#1f8a8a', '#d9582e', '#7a5c99', '#e0a526', '#2f7d5b', '#c94f6d'];
 
@@ -99,7 +99,7 @@ export function renderSavingsGoals(el) {
       ${figure('Planned each month', formatWholeMoney(monthly), 'moved on the 2nd, after payday')}
       ${figure('Next goal reached', soonest ? shortMonthYear(soonest.p.reachedMonth) : '—', soonest ? escapeHtml(soonest.g.name) : 'Add a goal with a monthly amount')}
     </section>
-    <div class="grid halves">${cards || '<p class="empty">No goals yet. Start one below.</p>'}</div>
+    <div class="grid halves">${cards || emptyState('goals', 'No savings goals yet.', 'Name what you are saving for and Larder works out when you get there.')}</div>
     <p><button type="button" class="btn primary" id="add-goal">${icon('plus', 16)} Start a new goal</button></p>
     ${state.goals.length ? `<section class="card"><header><h2>The road ahead — next 24 months</h2></header>${projectionChart(state, 24)}<p class="foot">Each line climbs by the goal's planned monthly contribution and flattens when the target is reached.</p></section>` : ''}`;
 
